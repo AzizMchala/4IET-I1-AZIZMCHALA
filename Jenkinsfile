@@ -8,6 +8,10 @@
 pipeline {
     agent any
 
+    tools {
+        jdk 'JDK21'   // Administrer Jenkins > Tools : JDK Temurin 21 installe automatiquement
+    }
+
     parameters {
         string(name: 'GIT_URL',        defaultValue: 'https://github.com/AzizMchala/4IET-I1-AZIZMCHALA.git', description: 'Depot GitHub (format classe_nomEtudiant)')
         string(name: 'GIT_BRANCH',     defaultValue: 'main',            description: 'Branche')

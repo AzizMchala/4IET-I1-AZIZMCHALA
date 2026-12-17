@@ -1,45 +1,84 @@
+# Stack complete : MySQL -> Backend Spring Boot -> Frontend Angular (+ monitoring)
+# Lancement : docker compose up -d   |   Arret : docker compose down
 services:
   mysql:
     image: mysql:8.0
     container_name: gestion_projets_mysql
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: test_db
-    ports:
-      - "3306:3306"
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: springdb
+      MYSQL_USER: spring
+      MYSQL_PASSWORD: spring123
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql          # volume persistant
+    networks: [devops-net]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot123"]
       interval: 10s
       timeout: 5s
       retries: 10
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: ${BACKEND_IMAGE:-appgestion-backend}:${TAG:-latest}
+    build: ./backend
     container_name: gestion_projets_backend
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: root
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-    ports:
-      - "8081:8080"
+    restart: unless-stopped
     depends_on:
       mysql:
-        condition: service_healthy
+        condition: service_healthy         # le backend demarre apres la base
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/springdb?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: spring
+      SPRING_DATASOURCE_PASSWORD: spring123
+    ports:
+      - "8081:8080"                        # 8080 de la VM est deja pris par Jenkins
+    networks: [devops-net]
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    image: ${FRONTEND_IMAGE:-appgestion-frontend}:${TAG:-latest}
+    build: ./frontend
     container_name: gestion_projets_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend                            # le frontend demarre apres le backend
+    environment:
+      BACKEND_HOST: backend
     ports:
       - "4200:80"
-    depends_on:
-      - backend
+    networks: [devops-net]
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # pour lire Jenkins sur la VM
+    networks: [devops-net]
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+    networks: [devops-net]
 
 volumes:
-  mysql_data:
+  mysql-data:
+  grafana-data:
+
+networks:
+  devops-net:
+    driver: bridge

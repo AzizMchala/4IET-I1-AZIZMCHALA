@@ -15,7 +15,7 @@ pipeline {
     parameters {
         string(name: 'GIT_URL',        defaultValue: 'https://github.com/AzizMchala/4IET-I1-AZIZMCHALA.git', description: 'Depot GitHub (format classe_nomEtudiant)')
         string(name: 'GIT_BRANCH',     defaultValue: 'main',            description: 'Branche')
-        string(name: 'DOCKERHUB_USER', defaultValue: 'azizmchala',      description: 'Compte DockerHub (minuscules)')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'azizmch',         description: 'Compte DockerHub (minuscules)')
         string(name: 'IMAGE_PREFIX',   defaultValue: 'azizmchala-4iet-i1-appgestiondesprojets', description: 'Format nomprenom-classe-nomProjet (minuscules)')
         booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: false,  description: 'Pousser les images sur DockerHub')
         booleanParam(name: 'DEPLOY_COMPOSE', defaultValue: true,  description: 'Deployer la stack avec docker compose')

@@ -27,8 +27,8 @@ Configuration Jenkins déjà faite :
 
 Remarques :
 - **Quality Gate sans webhook.** SonarQube 26 refuse les webhooks vers une adresse locale. Le stage interroge donc l'API de SonarQube jusqu'à la fin de l'analyse, puis `waitForQualityGate` lit le résultat.
-- **Images Docker** au format `nomprenom-classe-nomprojet` : `azizmchala/azizmchala-4iet-i1-appgestiondesprojets-backend` et `…-frontend` (DockerHub impose les minuscules).
-- **Pousser sur DockerHub** : crée dans Jenkins un credential « Username with password » d'id `dockerhub-creds` (ton login et un token DockerHub). Lance ensuite *Build with Parameters* avec `PUSH_DOCKERHUB` coché et `DOCKERHUB_USER` = ton compte.
+- **Images Docker** au format `nomprenom-classe-nomprojet`, publiées sur DockerHub (compte `azizmch`) : https://hub.docker.com/r/azizmch/azizmchala-4iet-i1-appgestiondesprojets-backend et https://hub.docker.com/r/azizmch/azizmchala-4iet-i1-appgestiondesprojets-frontend (tags `5` et `latest`, poussés le 17/12/2026). DockerHub impose les minuscules.
+- **Push depuis Jenkins** : crée dans Jenkins un credential « Username with password » d'id `dockerhub-creds` (login `azizmch` et un token DockerHub). Lance ensuite *Build with Parameters* avec `PUSH_DOCKERHUB` coché (`DOCKERHUB_USER` vaut `azizmch` par défaut).
 
 ## Atelier 5, partie 5 : résultats SonarQube (build n°4)
 1. Quality Gate : **Passed**
@@ -79,4 +79,4 @@ nohup kubectl port-forward --address 0.0.0.0 -n devops svc/backend 30081:8080 >/
 ## À faire de ton côté
 - **Horloge de la VM** : elle retarde de 6 jours et le service NTP est inactif. Lance `sudo timedatectl set-ntp true`. Sans ça, les téléchargements depuis `updates.jenkins.io` échouent (certificat « pas encore valide »).
 - **Captures d'écran** : Blue Ocean (build vert), dashboard SonarQube, configuration SonarQube dans Jenkins, `kubectl get pods/svc -n devops`, frontend dans le navigateur, Grafana.
-- **DockerHub** (optionnel, voir plus haut).
+- **DockerHub** : images déjà publiées ; pour que le stage Docker Push de Jenkins le fasse lui-même, ajoute le credential `dockerhub-creds` (voir plus haut).

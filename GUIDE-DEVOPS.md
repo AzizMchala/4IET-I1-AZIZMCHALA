@@ -1,82 +1,82 @@
-# Guide : finir les ateliers 4, 5, 7 et 8 et le projet DevOps
+# Projet DevOps : état et mode d'emploi
 
-Tout le code est prêt dans ce dossier et commité sur `main` (commit « CI/CD : Jenkinsfile… »).
-Build Maven vérifié sur le PC : 7 tests OK, JaCoCo OK, jar généré. Build Angular de production OK.
+Dépôt : https://github.com/AzizMchala/4IET-I1-AZIZMCHALA (branche `main`)
+VM : VirtualBox « devops » (Ubuntu 26.04), `ssh devops@127.0.0.1 -p 2222`
 
-## 1. Pousser le code sur TON dépôt GitHub (format `classe_nomEtudiant`)
+## Ce qui tourne
 
-Crée un dépôt vide sur github.com (ex. `5SIM1_AzizMchala`), puis sur Windows :
+| Service | Depuis Windows | Remarque |
+|---|---|---|
+| Jenkins | http://localhost:8080 | job **Pipeline-SonarQube**, Blue Ocean : http://localhost:8080/blue |
+| SonarQube | http://localhost:9092 | projet `devops-app-gestion-projets` |
+| Frontend (Docker Compose) | http://localhost:4200 | nginx relaie `/api` vers le backend |
+| Backend (Docker Compose) | http://localhost:8081/projet/all | Actuator : `/actuator/health`, `/actuator/prometheus` |
+| Prometheus | http://localhost:9090 | cibles : spring-backend, jenkins, prometheus |
+| Grafana | http://localhost:3000 (admin/admin) | dossier DevOps → « AppGestionDesProjets - Monitoring » |
+| Frontend (Kubernetes) | http://localhost:30080 | via `kubectl port-forward` (voir plus bas) |
+| Backend (Kubernetes) | http://localhost:30081/projet/all | |
 
-```powershell
-cd C:\Users\azizm\devops-projet\DevOps-AppGestionDesProjets
-git remote set-url origin https://github.com/<ton-compte>/<classe>_<nom>.git
-git push -u origin main
-```
+## Pipeline Jenkins (Jenkinsfile du dépôt)
 
-## 2. Dans la VM (terminal déjà connecté en `devops@devops`)
+Étapes : GIT → Build → Tests → SonarQube → Quality Gate → Package → Docker Build → Docker Push (option) → Deploy Docker Compose → Deploy Kubernetes (option).
 
-```bash
-git clone https://github.com/<ton-compte>/<classe>_<nom>.git projet && cd projet
-bash scripts/setup-pipeline.sh
-```
+Configuration Jenkins déjà faite :
+- plugins SonarQube Scanner, Blue Ocean, Prometheus metrics, Pipeline Stage View et Timestamper ; mise à jour de Git, Email Extension et des autres plugins signalés ;
+- *Administrer Jenkins → System* : serveur **SonarQube** `http://localhost:9092`, credential `sonar-token`, case « Enable injection… » cochée ;
+- *Administrer Jenkins → Tools* : **SonarScanner** (installation automatique) et **JDK21** (Temurin, installation automatique : la VM n'a qu'un JRE, sans `javac`).
 
-Le script affiche l'état de tous les outils, puis il fait seul :
-- l'ajout de `jenkins` au groupe `docker` ;
-- dans SonarQube : le démarrage du conteneur, le projet `devops-app-gestion-projets`, le token et le webhook Quality Gate vers Jenkins ;
-- dans Jenkins : les plugins (SonarQube Scanner, Blue Ocean, Prometheus, Timestamper, Email…), le serveur « SonarQube », le scanner, les credentials `sonar-token` et `dockerhub-creds`, et le job **Pipeline-SonarQube**.
+Remarques :
+- **Quality Gate sans webhook.** SonarQube 26 refuse les webhooks vers une adresse locale. Le stage interroge donc l'API de SonarQube jusqu'à la fin de l'analyse, puis `waitForQualityGate` lit le résultat.
+- **Images Docker** au format `nomprenom-classe-nomprojet` : `azizmchala/azizmchala-4iet-i1-appgestiondesprojets-backend` et `…-frontend` (DockerHub impose les minuscules).
+- **Pousser sur DockerHub** : crée dans Jenkins un credential « Username with password » d'id `dockerhub-creds` (ton login et un token DockerHub). Lance ensuite *Build with Parameters* avec `PUSH_DOCKERHUB` coché et `DOCKERHUB_USER` = ton compte.
 
-Il te demande seulement : le mot de passe admin SonarQube, ton compte et ton token DockerHub, l'URL de ton dépôt et le nom de l'image (`nomprenom-classe-nomprojet`, en minuscules : DockerHub refuse les majuscules).
-Évite le caractère `'` dans ces valeurs.
+## Atelier 5, partie 5 : résultats SonarQube (build n°4)
+1. Quality Gate : **Passed**
+2. Bugs : **0**
+3. Vulnerabilities : **12** (note de sécurité D : les entités JPA sont utilisées directement en `@RequestBody`. Le correctif serait d'utiliser des DTO.)
+4. Code Smells : **0**
+5. Coverage : **10 %** (7 tests : 6 tests unitaires du service Entreprise et 1 test de démarrage du contexte)
+6. Duplications : **0 %**
+7. Dette technique : **0 min** (638 lignes de code)
 
-## 3. Lancer le pipeline
+Bonus : pour faire échouer le Quality Gate, copie « Sonar way » dans SonarQube, ajoute la condition « Coverage < 80 % » sur *Overall code*, puis assigne cette copie au projet. Le stage Quality Gate passe alors au rouge et Package n'est pas exécuté.
 
-Jenkins → **Pipeline-SonarQube** → *Build with Parameters* → *Build*.
-Étapes : GIT → Build → Tests → SonarQube → Quality Gate → Package → Docker Build → Docker Push → Deploy Docker Compose (→ Deploy Kubernetes si `DEPLOY_K8S` est coché).
+## Atelier 7 et 8 : Minikube
 
-| Service | Adresse depuis Windows (ports VirtualBox déjà ajoutés) |
-|---|---|
-| Jenkins / Blue Ocean | http://localhost:8080/blue |
-| SonarQube | http://localhost:9092 |
-| Frontend Angular | http://localhost:8088 |
-| API Spring | http://localhost:8089/projet/all |
-| Prometheus | http://localhost:9090 |
-| Grafana (admin/admin) | http://localhost:3000 (source Prometheus déjà branchée ; importer le dashboard **4701** « JVM Micrometer ») |
-
-## 4. Atelier 7 et 8 : Kubernetes (Minikube)
+kubectl et minikube sont installés dans `~/.local/bin` (dans le PATH via `~/.bashrc`).
 
 ```bash
 minikube start --driver=docker --cpus=2 --memory=2048 --disk-size=20g
-kubectl create namespace devops
-kubectl apply -f k8s/mysql-deployment.yaml
-sed "s#DOCKERHUB_USER/BACKEND_REPO:TAG#<user>/<image>-backend:latest#" k8s/spring-deployment.yaml | kubectl apply -f -
-sed "s#DOCKERHUB_USER/FRONTEND_REPO:TAG#<user>/<image>-frontend:latest#" k8s/frontend-deployment.yaml | kubectl apply -f -
-kubectl get pods,svc -n devops
+kubectl get nodes
+kubectl get pods -n kube-system        # etcd, kube-apiserver, scheduler, controller-manager, coredns
+kubectl get pods,svc -n devops         # frontend + mysql + 2 spring, 3 services
+kubectl logs -n devops deploy/spring
 ```
 
-Avec le driver docker, les NodePort sont sur l'IP de Minikube, pas sur la VM. Pour les ouvrir depuis Windows :
-
+Déploiement (déjà fait ; images construites par Jenkins et chargées dans Minikube) :
 ```bash
-kubectl port-forward --address 0.0.0.0 -n devops svc/frontend-service 30080:80 &
-kubectl port-forward --address 0.0.0.0 -n devops svc/backend 30081:8080 &
+B=azizmchala/azizmchala-4iet-i1-appgestiondesprojets-backend:4
+F=azizmchala/azizmchala-4iet-i1-appgestiondesprojets-frontend:4
+minikube image load $B && minikube image load $F
+kubectl apply -f k8s/mysql-deployment.yaml
+sed "s#DOCKERHUB_USER/BACKEND_REPO:TAG#$B#" k8s/spring-deployment.yaml | kubectl apply -f -
+sed "s#DOCKERHUB_USER/FRONTEND_REPO:TAG#$F#" k8s/frontend-deployment.yaml | kubectl apply -f -
 ```
-Ensuite : http://localhost:30080 et http://localhost:30081/projet/all
 
-Captures demandées : `kubectl get pods -n devops` (frontend + mysql + 2 spring), `kubectl get svc -n devops`, le frontend dans le navigateur, `curl` sur le backend, `kubectl logs <pod-spring>`.
+Accès depuis Windows (à relancer après un redémarrage de la VM) :
+```bash
+nohup kubectl port-forward --address 0.0.0.0 -n devops svc/frontend-service 30080:80 >/tmp/pf-front.log 2>&1 &
+nohup kubectl port-forward --address 0.0.0.0 -n devops svc/backend 30081:8080 >/tmp/pf-back.log 2>&1 &
+```
 
-### Réponses aux questions de réflexion (Atelier 8)
+### Réponses aux questions de réflexion (atelier 8)
 - **ClusterIP pour MySQL** : la base ne doit être joignable que dans le cluster (par le backend). L'exposer en NodePort l'ouvrirait à l'extérieur sans raison.
 - **PVC** : il réserve le stockage persistant ; les données survivent au redémarrage du pod. Si on supprime le PVC (et le PV), les données de la base sont perdues.
-- **Adresse de MySQL** : le DNS interne de Kubernetes résout le nom du Service `mysql-service`, injecté par la ConfigMap (`SPRING_DATASOURCE_URL`).
-- **base64 dans le Secret** : c'est un encodage, pas un chiffrement. Il permet de stocker des valeurs binaires et Kubernetes l'impose dans `data:`. La protection vient des droits RBAC et du chiffrement d'etcd.
-- **ConfigMap ou Secret** : la ConfigMap contient de la configuration non sensible en clair ; le Secret contient les données sensibles (mots de passe, tokens), avec un accès restreint et sans affichage par défaut.
+- **Adresse de MySQL** : le DNS interne de Kubernetes résout le nom du Service `mysql-service`, fourni par la ConfigMap (`SPRING_DATASOURCE_URL`).
+- **base64 dans le Secret** : c'est un encodage, pas un chiffrement. Kubernetes l'impose dans `data:`, ce qui permet aussi les valeurs binaires. La protection vient des droits RBAC et du chiffrement d'etcd.
+- **ConfigMap ou Secret** : la ConfigMap contient de la configuration non sensible en clair ; le Secret contient les mots de passe et tokens, avec un accès restreint et sans affichage par défaut.
 
-## Atelier 5, partie 5 : où lire les résultats
-
-SonarQube → projet `devops-app-gestion-projets` → *Overview* : Quality Gate, Bugs (Reliability), Vulnerabilities (Security), Code Smells (Maintainability), Coverage, Duplications, Technical Debt.
-
-Bonus : pour faire échouer le Quality Gate, ajoute une condition « Coverage < 90 % » à une copie du Quality Gate et assigne-la au projet. Le stage *Quality Gate* passe alors au rouge et le pipeline s'arrête avant *Package*.
-
-## Ce qui a changé dans le code
-- `backend/pom.xml` : JaCoCo, propriétés Sonar, H2 pour les tests (le pipeline n'a pas besoin de MySQL), Actuator et Prometheus.
-- `frontend` : les appels API passent par `/api` (proxy nginx vers le backend), car le port 8080 de la VM est pris par Jenkins.
-- Nouveaux fichiers : `Jenkinsfile`, `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `k8s/*.yaml`, `monitoring/*`, `scripts/setup-pipeline.sh`.
+## À faire de ton côté
+- **Horloge de la VM** : elle retarde de 6 jours et le service NTP est inactif. Lance `sudo timedatectl set-ntp true`. Sans ça, les téléchargements depuis `updates.jenkins.io` échouent (certificat « pas encore valide »).
+- **Captures d'écran** : Blue Ocean (build vert), dashboard SonarQube, configuration SonarQube dans Jenkins, `kubectl get pods/svc -n devops`, frontend dans le navigateur, Grafana.
+- **DockerHub** (optionnel, voir plus haut).

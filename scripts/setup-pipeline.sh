@@ -14,7 +14,7 @@
 set -euo pipefail
 
 SONAR_URL="${SONAR_URL:-http://localhost:9092}"
-SONAR_PROJECT_KEY="AppGestionDesProjets-backend"
+SONAR_PROJECT_KEY="devops-app-gestion-projets"
 SONAR_PROJECT_NAME="AppGestionDesProjets - Backend"
 JENKINS_HOME_DIR="/var/lib/jenkins"
 JENKINS_WAR="/usr/share/java/jenkins.war"
@@ -102,8 +102,8 @@ read -rp  "Utilisateur DockerHub : " DH_USER
 read -rsp "Token (ou mot de passe) DockerHub : " DH_PASS; echo
 read -rp  "URL de TON depot GitHub (classe_nomEtudiant) : " GIT_URL
 read -rp  "Branche [main] : " GIT_BRANCH; GIT_BRANCH=${GIT_BRANCH:-main}
-read -rp  "Prefixe image nomprenom-classe-nomprojet [azizmchala-classe-appgestiondesprojets] : " IMG
-IMG=${IMG:-azizmchala-classe-appgestiondesprojets}
+read -rp  "Prefixe image nomprenom-classe-nomprojet [azizmchala-4iet-i1-appgestiondesprojets] : " IMG
+IMG=${IMG:-azizmchala-4iet-i1-appgestiondesprojets}
 IMG=$(echo "$IMG" | tr 'A-Z_' 'a-z-')
 
 # 4a. Plugins
@@ -169,10 +169,10 @@ XML
 
 # 4d. Credentials + job, via un script d'init execute au demarrage puis supprime
 JENKINSFILE_ESC=$(sed -e 's/\\/\\\\/g' -e 's/\$/\\$/g' "$REPO_DIR/Jenkinsfile" \
-  | sed -e "s#defaultValue: 'https://github.com/Alaa-Rami/DevOps-AppGestionDesProjets.git'#defaultValue: '$GIT_URL'#" \
+  | sed -e "s#defaultValue: 'https://github.com/AzizMchala/4IET-I1-AZIZMCHALA.git'#defaultValue: '$GIT_URL'#" \
         -e "s#name: 'GIT_BRANCH',     defaultValue: 'main'#name: 'GIT_BRANCH',     defaultValue: '$GIT_BRANCH'#" \
         -e "s#defaultValue: 'CHANGE_ME'#defaultValue: '$DH_USER'#" \
-        -e "s#defaultValue: 'azizmchala-classe-appgestiondesprojets'#defaultValue: '$IMG'#")
+        -e "s#defaultValue: 'azizmchala-4iet-i1-appgestiondesprojets'#defaultValue: '$IMG'#")
 sudo mkdir -p "$JENKINS_HOME_DIR/init.groovy.d"
 sudo tee "$JENKINS_HOME_DIR/init.groovy.d/zz-devops-setup.groovy" >/dev/null <<GROOVY
 import jenkins.model.Jenkins

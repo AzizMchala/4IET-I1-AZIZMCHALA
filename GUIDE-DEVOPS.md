@@ -22,7 +22,7 @@ bash scripts/setup-pipeline.sh
 
 Le script affiche l'état de tous les outils, puis il fait seul :
 - l'ajout de `jenkins` au groupe `docker` ;
-- dans SonarQube : le démarrage du conteneur, le projet `AppGestionDesProjets-backend`, le token et le webhook Quality Gate vers Jenkins ;
+- dans SonarQube : le démarrage du conteneur, le projet `devops-app-gestion-projets`, le token et le webhook Quality Gate vers Jenkins ;
 - dans Jenkins : les plugins (SonarQube Scanner, Blue Ocean, Prometheus, Timestamper, Email…), le serveur « SonarQube », le scanner, les credentials `sonar-token` et `dockerhub-creds`, et le job **Pipeline-SonarQube**.
 
 Il te demande seulement : le mot de passe admin SonarQube, ton compte et ton token DockerHub, l'URL de ton dépôt et le nom de l'image (`nomprenom-classe-nomprojet`, en minuscules : DockerHub refuse les majuscules).
@@ -72,7 +72,7 @@ Captures demandées : `kubectl get pods -n devops` (frontend + mysql + 2 spring)
 
 ## Atelier 5, partie 5 : où lire les résultats
 
-SonarQube → projet `AppGestionDesProjets-backend` → *Overview* : Quality Gate, Bugs (Reliability), Vulnerabilities (Security), Code Smells (Maintainability), Coverage, Duplications, Technical Debt.
+SonarQube → projet `devops-app-gestion-projets` → *Overview* : Quality Gate, Bugs (Reliability), Vulnerabilities (Security), Code Smells (Maintainability), Coverage, Duplications, Technical Debt.
 
 Bonus : pour faire échouer le Quality Gate, ajoute une condition « Coverage < 90 % » à une copie du Quality Gate et assigne-la au projet. Le stage *Quality Gate* passe alors au rouge et le pipeline s'arrête avant *Package*.
 

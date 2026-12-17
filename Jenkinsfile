@@ -9,11 +9,11 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'GIT_URL',        defaultValue: 'https://github.com/Alaa-Rami/DevOps-AppGestionDesProjets.git', description: 'Depot GitHub (format classe_nomEtudiant)')
+        string(name: 'GIT_URL',        defaultValue: 'https://github.com/AzizMchala/4IET-I1-AZIZMCHALA.git', description: 'Depot GitHub (format classe_nomEtudiant)')
         string(name: 'GIT_BRANCH',     defaultValue: 'main',            description: 'Branche')
         string(name: 'DOCKERHUB_USER', defaultValue: 'CHANGE_ME',       description: 'Compte DockerHub')
-        string(name: 'IMAGE_PREFIX',   defaultValue: 'azizmchala-classe-appgestiondesprojets', description: 'Format nomprenom-classe-nomProjet (minuscules)')
-        booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: true,  description: 'Pousser les images sur DockerHub')
+        string(name: 'IMAGE_PREFIX',   defaultValue: 'azizmchala-4iet-i1-appgestiondesprojets', description: 'Format nomprenom-classe-nomProjet (minuscules)')
+        booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: false,  description: 'Pousser les images sur DockerHub')
         booleanParam(name: 'DEPLOY_COMPOSE', defaultValue: true,  description: 'Deployer la stack avec docker compose')
         booleanParam(name: 'DEPLOY_K8S',     defaultValue: false, description: 'Deployer sur Minikube (kubectl)')
     }
@@ -61,7 +61,7 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        sh './mvnw -B sonar:sonar -Dsonar.projectKey=AppGestionDesProjets-backend'
+                        sh './mvnw -B sonar:sonar -Dsonar.projectKey=devops-app-gestion-projets'
                     }
                 }
             }
@@ -70,6 +70,17 @@ pipeline {
         stage('Quality Gate') {
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
+                    // SonarQube 26 refuse les webhooks vers une adresse locale :
+                    // on attend la fin de l'analyse en interrogeant l'API, puis on lit le Quality Gate.
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            TASK_URL=$(grep ceTaskUrl backend/target/sonar/report-task.txt | cut -d= -f2-)
+                            echo "Analyse SonarQube : $TASK_URL"
+                            until curl -s -u "$SONAR_AUTH_TOKEN:" "$TASK_URL" | grep -qE '"status":"(SUCCESS|FAILED|CANCELED)"'; do
+                                sleep 5
+                            done
+                        '''
+                    }
                     waitForQualityGate abortPipeline: true
                 }
             }
